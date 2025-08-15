@@ -136,16 +136,26 @@ class Eagle3DraftModel(PreTrainedModel, ABC):
             index_json_path = glob.glob(glob_path)
 
             if len(index_json_path) == 0:
-                raise FileNotFoundError(f"No index.json file found in {model_path}")
-            if len(index_json_path) > 1:
-                raise FileNotFoundError(
-                    f"Multiple index.json files found in {model_path}"
-                )
-            index_json_path = index_json_path[0]
+                # if no index.json file found, we try to find the checkpoint file
+                safetensor_files = glob.glob(os.path.join(model_path, "*.safetensors"))
+                bin_files = glob.glob(os.path.join(model_path, "*.bin"))
 
-            with open(index_json_path, "r") as f:
-                index_json = json.load(f)
-            ckpt_file = index_json["weight_map"][embedding_key]
+                if safetensor_files:
+                    ckpt_file = os.path.basename(safetensor_files[0])
+                elif bin_files:
+                    ckpt_file = os.path.basename(bin_files[0])
+                else:
+                    raise FileNotFoundError(f"No index.json or model weight file found in {model_path}")
+            else:
+                if len(index_json_path) > 1:
+                    raise FileNotFoundError(
+                        f"Multiple index.json files found in {model_path}"
+                    )
+                index_json_path = index_json_path[0]
+
+                with open(index_json_path, "r") as f:
+                    index_json = json.load(f)
+                ckpt_file = index_json["weight_map"][embedding_key]
 
             if ckpt_file.endswith(".safetensors"):
                 with safe_open(
